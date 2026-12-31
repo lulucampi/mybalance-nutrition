@@ -791,7 +791,7 @@ async function searchOnlineRecipes(){
  }
 }
 
-async function showOnlineRecipe(id){
+async function showOnlineRecipe(id, servings=2){
  const results=$('onlineRecipeResults');
 
  results.innerHTML='<p class="small">Rezept wird geladen ...</p>';
@@ -808,6 +808,9 @@ async function showOnlineRecipe(id){
 
   if(!meal)throw new Error('Rezept nicht gefunden');
 
+  const originalServings=2;
+  let selectedServings=servings;
+  
   const ingredients=[];
 
   for(let i=1;i<=20;i++){
@@ -815,8 +818,24 @@ async function showOnlineRecipe(id){
    const measure=meal['strMeasure'+i];
 
    if(name&&name.trim()){
+    const rawMeasure=(measure||'').trim();
+    const match=rawMeasure.match(/^(\d+(?:[.,]\d+)?|\d+\s*\/\s*\d+)(.*)$/);
+
+    let scaledMeasure=rawMeasure;
+
+    if(match){
+     const parts=match[1].replace(/\s/g,'').split('/');
+     const amount=parts.length===2
+      ? Number(parts[0])/Number(parts[1])
+      : Number(parts[0].replace(',','.'));
+
+     const scaled=amount*selectedServings/originalServings;
+
+     scaledMeasure=Number(scaled.toFixed(2)).toString().replace('.',',')+match[2];
+    }
+
     ingredients.push(
-     esc(measure||'')+' '+esc(name)
+     esc(scaledMeasure)+' '+esc(name)
     );
    }
   }
@@ -831,11 +850,15 @@ async function showOnlineRecipe(id){
      style="width:100%;border-radius:12px"
     >
 
-    <h4>Zutaten</h4>
-    <ul>
-     ${ingredients.map(i=>`<li>${i}</li>`).join('')}
-    </ul>
+    <label>Portionen:</label>
+<select onchange="showOnlineRecipe(${id},Number(this.value))">
+  ${[1,2,3,4,5,6,8,10].map(n=>`<option value="${n}" ${selectedServings===n?'selected':''}>${n} Personen</option>`).join('')}
+</select>
 
+<h4>Zutaten</h4>
+<ul>
+ ${ingredients.map(i=>`<li>${i}</li>`).join('')}
+</ul>
     <h4>Zubereitung</h4>
     <p style="white-space:pre-line">${esc(meal.strInstructions||'Keine Anleitung verfügbar.')}</p>
 
@@ -890,10 +913,10 @@ function saveOnlineRecipe(id){
    ingredients:ingredients.join('\n'),
    steps:meal.strInstructions||'',
    servings:1,
-   kcal:0,
-   protein:0,
-   carbs:0,
-   fat:0,
+   kcal:null,
+   protein:null,
+   carbs:null,
+   fat:null,
    image:meal.strMealThumb||'',
    source:'TheMealDB',
    sourceUrl:meal.strSource||''
@@ -989,7 +1012,7 @@ function render(){
  $('drinkTotal').textContent=fmt(water)+' ml';$('drinkBar').style.width=Math.min(100,water/(s.water||1)*100)+'%';$('drinkGoalText').textContent='Ziel: '+fmt(s.water)+' ml';
  $('mealList').innerHTML=state.meals.slice().reverse().map(m=>`<div class="item"><div class="row"><strong>${esc(m.name)}</strong><button class="danger" onclick="delMeal(${m.id})">Löschen</button></div><div class="small">${esc(m.date)} · ${esc(m.type)} · ${fmt(m.kcal)} kcal · Eiweiß ${fmt(m.protein)} g · KH ${fmt(m.carbs)} g · Fett ${fmt(m.fat)} g</div>${m.note?`<div class="small">${esc(m.note)}</div>`:''}</div>`).join('')||'<p class="small">Noch keine Einträge.</p>';
  $('drinkList').innerHTML=dr.map(d=>`<div class="item row"><span>${esc(d.type)} · ${fmt(d.amount)} ml</span><button class="danger" onclick="delDrink(${d.id})">Löschen</button></div>`).join('')||'<p class="small">Noch keine Getränke.</p>';
- $('recipeList').innerHTML=state.recipes.map(r=>`<div class="card">${r.image?`<img src="${esc(r.image)}" alt="${esc(r.name)}" style="width:100%;border-radius:12px">`:''}<div class="row"><strong>${esc(r.name)}</strong><button class="danger" onclick="delRecipe(${r.id})">Löschen</button></div>${r.source?`<p class="small">Quelle: ${esc(r.source)}</p>`:''}<p class="small" style="white-space:pre-line">${esc(r.ingredients)}</p><p class="small" style="white-space:pre-line">${esc(r.steps)}</p><span class="tag">${fmt(r.kcal)} kcal pro Portion</span> <span class="tag">${fmt(r.protein)} g Eiweiß</span></div>`).join('')||'<div class="card small">Deine Rezepte erscheinen hier.</div>';
+ $('recipeList').innerHTML=state.recipes.map(r=>`<div class="card">${r.image?`<img src="${esc(r.image)}" alt="${esc(r.name)}" style="width:100%;border-radius:12px">`:''}<div class="row"><strong>${esc(r.name)}</strong><button class="danger" onclick="delRecipe(${r.id})">Löschen</button></div>${r.source?`<p class="small">Quelle: ${esc(r.source)}</p>`:''}<p class="small" style="white-space:pre-line">${esc(r.ingredients)}</p><p class="small" style="white-space:pre-line">${esc(r.steps)}</p>${r.kcal==null?'<span class="tag">Nährwerte nicht verfügbar</span>':'<span class="tag">'+fmt(r.kcal)+' kcal pro Portion</span> <span class="tag">'+fmt(r.protein)+' g Eiweiß</span>'}</div>`).join('')||'<div class="card small">Deine Rezepte erscheinen hier.</div>';
  $('planRecipe').innerHTML='<option value="">Rezept auswählen</option>'+state.recipes.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
  $('planList').innerHTML=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map(day=>{
   const items=state.plans.filter(p=>p.day===day);
