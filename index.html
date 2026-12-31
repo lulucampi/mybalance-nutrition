@@ -215,12 +215,24 @@ footer{text-align:center;color:#aaa;font-size:11px;padding:20px}
   </div>
  </div>
 
- <div class="card">
+<div class="card">
   <h3>🛒 Dein Wocheneinkauf</h3>
+
+  <p class="small">
+    Prüfe deine Zutaten, passe Mengen an und wähle aus,
+    was du einkaufen möchtest.
+  </p>
+
   <div id="weeklyShoppingList">
-   <p class="small">Deine Einkaufsliste erscheint nach der Wochenplanung.</p>
+    <p class="small">
+      Deine Einkaufsliste erscheint nach der Wochenplanung.
+    </p>
   </div>
- </div>
+
+  <button class="primary" onclick="transferShoppingDraft()">
+    Alles in den Einkaufswagen
+  </button>
+</div>
 
  <div class="card yellow">
   <h3>📖 Bisherige manuelle Planung</h3>
@@ -361,6 +373,7 @@ const fmt=n=>Number(n||0).toLocaleString('de-DE',{maximumFractionDigits:1});
 const defaults={
  meals:[],drinks:[],recipes:[],plans:[],shopping:[],weights:[],wellbeing:[],
  pantry:[],generatedPlan:[],
+ shoppingDraft:[],
  profile:{
   diet:"omnivore",
   dislikes:[],
@@ -413,6 +426,76 @@ function delPantry(id){
  save().then(()=>{render();renderWeeklyPlanner()});
 }
 
+function prepareShoppingDraft(){
+ const items={};
+
+ state.generatedPlan.forEach(p=>{
+  (p.items||[]).forEach(i=>{
+   if(!items[i.name]){
+    items[i.name]={
+     name:i.name,
+     qty:[],
+     price:0,
+     selected:true
+    };
+   }
+
+   items[i.name].qty.push(i.qty);
+   items[i.name].price+=Number(i.price)||0;
+  });
+ });
+
+ state.shoppingDraft=Object.values(items).map(item=>{
+  const stocked=state.pantry.some(p=>
+   p.name.toLowerCase().includes(item.name.toLowerCase())||
+   item.name.toLowerCase().includes(p.name.toLowerCase())
+  );
+
+  return {
+   ...item,
+   qty:item.qty.join(' + '),
+   selected:!stocked,
+   stocked
+  };
+ });
+
+ save();
+}
+
+function toggleShoppingDraft(index,checked){
+ state.shoppingDraft[index].selected=checked;
+ save();
+}
+
+function updateShoppingDraft(index,qty){
+ state.shoppingDraft[index].qty=qty;
+ save();
+}
+
+function transferShoppingDraft(){
+ const selected=state.shoppingDraft.filter(i=>i.selected);
+
+ if(!selected.length){
+  return alert('Bitte wähle mindestens eine Zutat aus.');
+ }
+
+ selected.forEach((item,index)=>{
+  state.shopping.push({
+   id:Date.now()+index,
+   name:item.name,
+   qty:item.qty,
+   price:item.price,
+   done:false
+  });
+ });
+
+ state.shoppingDraft=[];
+ save().then(()=>{
+  render();
+  alert('Deine Zutaten wurden in den Einkaufswagen übernommen! 🛒');
+ });
+}
+ 
 function renderWeeklyPlanner(){
  if(!$('plannerBudget'))return;
  $('plannerBudget').value=state.settings.budget||80;
@@ -434,25 +517,49 @@ function renderWeeklyPlanner(){
   </div>`).join(''):
  '<p class="small">Erstelle deinen ersten Wochenplan, um neue Rezeptideen zu entdecken.</p>';
 
- const shopping={};
- state.generatedPlan.forEach(p=>{
-  p.items.forEach(i=>{
-   if(!shopping[i.name])shopping[i.name]={qty:[],price:0};
-   shopping[i.name].qty.push(i.qty);
-   shopping[i.name].price+=i.price;
-  });
- });
+const selectedTotal=state.shoppingDraft
+ .filter(i=>i.selected)
+ .reduce((sum,i)=>sum+(Number(i.price)||0),0);
 
- let total=0;
- $('weeklyShoppingList').innerHTML=Object.entries(shopping).map(([name,item])=>{
-  const stocked=state.pantry.some(p=>p.name.toLowerCase().includes(name.toLowerCase())||name.toLowerCase().includes(p.name.toLowerCase()));
-  const price=stocked?0:item.price;
-  total+=price;
-  return `<div class="item"><strong>${esc(name)}</strong><div class="small">${item.qty.length} Portion(en) · ${esc(item.qty.join(', '))}</div><div class="small">${stocked?'✓ Bereits als Vorrat eingetragen':'Geschätzt: '+fmt(price)+' €'}</div></div>`;
- }).join('')||'<p class="small">Noch keine Einkaufsliste vorhanden.</p>';
+$('weeklyShoppingList').innerHTML=state.shoppingDraft.length?
+ state.shoppingDraft.map((item,index)=>`
+  <div class="item">
+   <label style="display:flex;align-items:center;gap:10px">
+    <input type="checkbox"
+     ${item.selected?'checked':''}
+     onchange="toggleShoppingDraft(${index},this.checked)">
+    <strong>${esc(item.name)}</strong>
+   </label>
 
- const budget=Number($('plannerBudget').value)||state.settings.budget||80;
- $('weeklyShoppingList').innerHTML+=`<div class="item"><strong>Geschätzter Einkauf: ${fmt(total)} €</strong><p class="small">Verbleibendes Wochenbudget: ${fmt(budget-total)} €</p>${total>budget?'<p class="small">Achtung: Das Budget wird voraussichtlich überschritten.</p>':''}</div>`;
+   <div class="small">
+    ${item.stocked?'✓ Bereits als Vorrat eingetragen':''}
+   </div>
+
+   <label class="small">Menge:</label>
+   <input
+    type="text"
+    value="${esc(item.qty)}"
+    onchange="updateShoppingDraft(${index},this.value)"
+   >
+
+   <p class="small">
+    Geschätzter Preis: ${fmt(item.price)} €
+   </p>
+  </div>
+ `).join(''):
+ '<p class="small">Erstelle zuerst einen Wochenplan.</p>';
+
+const budget=Number($('plannerBudget').value)||state.settings.budget||80;
+
+$('weeklyShoppingList').innerHTML+=`
+ <div class="item">
+  <strong>Ausgewählter Einkauf: ${fmt(selectedTotal)} €</strong>
+  <p class="small">
+   Verbleibendes Wochenbudget: ${fmt(budget-selectedTotal)} €
+  </p>
+  ${selectedTotal>budget?
+   '<p class="small">Achtung: Das Budget wird voraussichtlich überschritten.</p>':''}
+ </div>`;
 }
 
 function recipeMatchesProfile(recipe){
@@ -540,6 +647,7 @@ function generateWeeklyPlan(){
  });
 
  state.generatedPlan=newPlan;
+ prepareShoppingDraft();
  save().then(()=>{render();renderWeeklyPlanner()});
  renderWeeklyPlanner();
 }
@@ -581,7 +689,8 @@ if(old&&typeof old==='object'){
   weights:Array.isArray(old.weights)?old.weights:[],
   wellbeing:Array.isArray(old.wellbeing)?old.wellbeing:[],
   pantry:Array.isArray(old.pantry)?old.pantry:[],
-  generatedPlan:Array.isArray(old.generatedPlan)?old.generatedPlan:[]
+  generatedPlan:Array.isArray(old.generatedPlan)?old.generatedPlan:[],
+  shoppingDraft:Array.isArray(old.shoppingDraft)?old.shoppingDraft:[]
  };
 }
  }catch(e){console.warn('Lokaler Speicher nicht verfügbar',e)}
