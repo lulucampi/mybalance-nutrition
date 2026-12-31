@@ -168,6 +168,21 @@ footer{text-align:center;color:#aaa;font-size:11px;padding:20px}
 <section id="recipes" class="hidden">
  <h2>🍓 Meine Rezepte</h2>
  <div class="card">
+  <h3>🌍 Rezepte aus dem Internet</h3>
+  <p class="small">
+    Suche nach neuen Rezeptideen aus der externen Rezeptdatenbank.
+  </p>
+  <label>Was möchtest du kochen?</label>
+  <input
+    id="onlineRecipeSearch"
+    placeholder="z. B. Pasta, Chicken, Soup ..."
+  >
+  <button class="primary" onclick="searchOnlineRecipes()">
+    Rezepte suchen
+  </button>
+  <div id="onlineRecipeResults"></div>
+</div>
+ <div class="card">
   <h3>Rezept speichern</h3>
   <label>Rezeptname</label><input id="recipeName" placeholder="z. B. Gemüse-Bowl">
   <label>Zutaten und Mengen</label><textarea id="recipeIngredients" placeholder="z. B. 100 g Reis, 1 Paprika, 150 g Tofu"></textarea>
@@ -732,6 +747,168 @@ function addDrink(){
  save().then(render);
 }
 function delDrink(id){state.drinks=state.drinks.filter(x=>x.id!==id);save().then(render)}
+async function searchOnlineRecipes(){
+ const query=$('onlineRecipeSearch').value.trim();
+
+ if(!query){
+  return alert('Bitte gib einen Suchbegriff ein.');
+ }
+
+ const results=$('onlineRecipeResults');
+ results.innerHTML='<p class="small">Rezepte werden gesucht ...</p>';
+
+ try{
+  const response=await fetch(
+   'https://www.themealdb.com/api/json/v1/1/search.php?s='+encodeURIComponent(query)
+  );
+
+  if(!response.ok)throw new Error('Verbindung fehlgeschlagen');
+
+  const data=await response.json();
+
+  if(!data.meals){
+   results.innerHTML='<p class="small">Keine Rezepte gefunden. Probiere einen englischen Suchbegriff.</p>';
+   return;
+  }
+
+  results.innerHTML=data.meals.map(meal=>`
+   <div class="item">
+    <img
+     src="${esc(meal.strMealThumb)}"
+     alt="${esc(meal.strMeal)}"
+     style="width:100%;max-width:260px;border-radius:12px"
+    >
+    <h3>${esc(meal.strMeal)}</h3>
+    <button class="secondary"
+     onclick="showOnlineRecipe(${Number(meal.idMeal)})">
+     Rezept ansehen
+    </button>
+   </div>
+  `).join('');
+
+ }catch(error){
+  results.innerHTML='<p class="small">Die Rezeptsuche ist gerade nicht erreichbar. Bitte versuche es später erneut.</p>';
+ }
+}
+
+async function showOnlineRecipe(id){
+ const results=$('onlineRecipeResults');
+
+ results.innerHTML='<p class="small">Rezept wird geladen ...</p>';
+
+ try{
+  const response=await fetch(
+   'https://www.themealdb.com/api/json/v1/1/lookup.php?i='+id
+  );
+
+  if(!response.ok)throw new Error('Verbindung fehlgeschlagen');
+
+  const data=await response.json();
+  const meal=data.meals?.[0];
+
+  if(!meal)throw new Error('Rezept nicht gefunden');
+
+  const ingredients=[];
+
+  for(let i=1;i<=20;i++){
+   const name=meal['strIngredient'+i];
+   const measure=meal['strMeasure'+i];
+
+   if(name&&name.trim()){
+    ingredients.push(
+     esc(measure||'')+' '+esc(name)
+    );
+   }
+  }
+
+  results.innerHTML=`
+   <div class="item">
+    <h3>${esc(meal.strMeal)}</h3>
+
+    <img
+     src="${esc(meal.strMealThumb)}"
+     alt="${esc(meal.strMeal)}"
+     style="width:100%;border-radius:12px"
+    >
+
+    <h4>Zutaten</h4>
+    <ul>
+     ${ingredients.map(i=>`<li>${i}</li>`).join('')}
+    </ul>
+
+    <h4>Zubereitung</h4>
+    <p style="white-space:pre-line">${esc(meal.strInstructions||'Keine Anleitung verfügbar.')}</p>
+
+    <button class="primary"
+ onclick="saveOnlineRecipe(${Number(meal.idMeal)})">
+ ❤️ In meine Rezepte speichern
+</button>
+
+    <button class="secondary"
+     onclick="searchOnlineRecipes()">
+     Zurück zu den Suchergebnissen
+    </button>
+   </div>
+  `;
+
+ }catch(error){
+  results.innerHTML='<p class="small">Das Rezept konnte nicht geladen werden.</p>';
+ }
+}
+ 
+function saveOnlineRecipe(id){
+ fetch(
+  'https://www.themealdb.com/api/json/v1/1/lookup.php?i='+id
+ )
+ .then(response=>{
+  if(!response.ok)throw new Error();
+  return response.json();
+ })
+ .then(data=>{
+  const meal=data.meals?.[0];
+  if(!meal)return alert('Rezept nicht gefunden.');
+
+  const ingredients=[];
+
+  for(let i=1;i<=20;i++){
+   const name=meal['strIngredient'+i];
+   const measure=meal['strMeasure'+i];
+
+   if(name&&name.trim()){
+    ingredients.push((measure||'')+' '+name);
+   }
+  }
+
+  if(state.recipes.some(r=>r.externalId===String(id))){
+   return alert('Dieses Rezept hast du bereits gespeichert.');
+  }
+
+  state.recipes.push({
+   id:Date.now(),
+   externalId:String(id),
+   name:meal.strMeal,
+   ingredients:ingredients.join('\n'),
+   steps:meal.strInstructions||'',
+   servings:1,
+   kcal:0,
+   protein:0,
+   carbs:0,
+   fat:0,
+   image:meal.strMealThumb||'',
+   source:'TheMealDB',
+   sourceUrl:meal.strSource||''
+  });
+
+  save().then(()=>{
+   render();
+   alert('Rezept wurde gespeichert! ❤️');
+  });
+ })
+ .catch(()=>{
+  alert('Das Rezept konnte nicht gespeichert werden.');
+ });
+}
+ 
 function addRecipe(){
  const name=$('recipeName').value.trim();if(!name)return alert('Bitte gib einen Rezeptnamen ein.');
  state.recipes.push({id:Date.now(),name,ingredients:$('recipeIngredients').value,steps:$('recipeSteps').value,
@@ -812,7 +989,7 @@ function render(){
  $('drinkTotal').textContent=fmt(water)+' ml';$('drinkBar').style.width=Math.min(100,water/(s.water||1)*100)+'%';$('drinkGoalText').textContent='Ziel: '+fmt(s.water)+' ml';
  $('mealList').innerHTML=state.meals.slice().reverse().map(m=>`<div class="item"><div class="row"><strong>${esc(m.name)}</strong><button class="danger" onclick="delMeal(${m.id})">Löschen</button></div><div class="small">${esc(m.date)} · ${esc(m.type)} · ${fmt(m.kcal)} kcal · Eiweiß ${fmt(m.protein)} g · KH ${fmt(m.carbs)} g · Fett ${fmt(m.fat)} g</div>${m.note?`<div class="small">${esc(m.note)}</div>`:''}</div>`).join('')||'<p class="small">Noch keine Einträge.</p>';
  $('drinkList').innerHTML=dr.map(d=>`<div class="item row"><span>${esc(d.type)} · ${fmt(d.amount)} ml</span><button class="danger" onclick="delDrink(${d.id})">Löschen</button></div>`).join('')||'<p class="small">Noch keine Getränke.</p>';
- $('recipeList').innerHTML=state.recipes.map(r=>`<div class="card"><div class="row"><strong>${esc(r.name)}</strong><button class="danger" onclick="delRecipe(${r.id})">Löschen</button></div><p class="small">${esc(r.ingredients)}</p><p class="small">${esc(r.steps)}</p><span class="tag">${fmt(r.kcal)} kcal pro Portion</span> <span class="tag">${fmt(r.protein)} g Eiweiß</span></div>`).join('')||'<div class="card small">Deine Rezepte erscheinen hier.</div>';
+ $('recipeList').innerHTML=state.recipes.map(r=>`<div class="card">${r.image?`<img src="${esc(r.image)}" alt="${esc(r.name)}" style="width:100%;border-radius:12px">`:''}<div class="row"><strong>${esc(r.name)}</strong><button class="danger" onclick="delRecipe(${r.id})">Löschen</button></div>${r.source?`<p class="small">Quelle: ${esc(r.source)}</p>`:''}<p class="small" style="white-space:pre-line">${esc(r.ingredients)}</p><p class="small" style="white-space:pre-line">${esc(r.steps)}</p><span class="tag">${fmt(r.kcal)} kcal pro Portion</span> <span class="tag">${fmt(r.protein)} g Eiweiß</span></div>`).join('')||'<div class="card small">Deine Rezepte erscheinen hier.</div>';
  $('planRecipe').innerHTML='<option value="">Rezept auswählen</option>'+state.recipes.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
  $('planList').innerHTML=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map(day=>{
   const items=state.plans.filter(p=>p.day===day);
