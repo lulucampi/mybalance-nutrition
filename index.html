@@ -430,7 +430,7 @@ async function startScanner() {
       return;
     }
 
-    const camera = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[0];
+    const camera = cameras[cameras.length - 1];
 
     await html5QrCode.start(
       camera.id,
