@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FBEAF0">
+<title>MyBalance</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+ --pink:#FBEAF0;--mint:#EAF6EF;--lilac:#F1ECFA;
+ --yellow:#FFF7E5;--blue:#EAF4FC;--cream:#FFFCF6;
+ --ink:#4D514D;--muted:#858982;--white:#fff;
+ --line:#eee9e5;--accent:#c987a0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:25px 20px 17px;background:var(--pink);border-radius:0 0 25px 25px}
+header h1{margin:0;font-size:27px;font-weight:750}
+header p{margin:5px 0 0;color:#777;font-size:13px}
+main{max-width:760px;margin:auto;padding:17px 15px 95px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 3px calc(9px + env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;background:none;color:var(--muted);font-size:10px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:4px}
+nav button span{font-size:20px}
+nav button.active{color:#b66e89;font-weight:700}
+h2{font-size:21px;margin:8px 0 15px}
+h3{font-size:15px;margin:0 0 12px}
+p{line-height:1.45}
+.card{background:white;border-radius:19px;padding:17px;margin:12px 0;box-shadow:0 3px 14px #51452b0b}
+.pink{background:var(--pink)}.mint{background:var(--mint)}.lilac{background:var(--lilac)}.yellow{background:var(--yellow)}.blue{background:var(--blue)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{padding:14px;border-radius:16px;background:#fff}
+.metric strong{display:block;font-size:22px;margin:5px 0}
+.small{font-size:12px;color:var(--muted)}
+.muted{color:var(--muted)}
+input,select,textarea{width:100%;padding:12px;border:1px solid #e8e4df;border-radius:12px;background:white;color:var(--ink);font:inherit;margin:5px 0 12px}
+textarea{min-height:75px;resize:vertical}
+label{font-size:12px;color:var(--muted);display:block}
+button.primary{background:#c987a0;color:white;border:0;border-radius:12px;padding:12px 16px;font-weight:650}
+button.secondary{background:#f7f2f1;color:var(--ink);border:0;border-radius:11px;padding:9px 12px}
+button.danger{background:#fff0f0;color:#a34d4d;border:0;border-radius:10px;padding:8px}
+button:active{opacity:.75}
+.item{padding:11px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.bar{height:9px;background:#eee;border-radius:20px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:#c987a0;border-radius:20px}
+.hidden{display:none!important}
+.tag{font-size:11px;background:#f6f1f0;border-radius:20px;padding:5px 9px}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+footer{text-align:center;color:#aaa;font-size:11px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+ <div class="row">
+  <div><h1>MyBalance 🌸</h1><p>Dein Alltag. Deine Balance.</p></div>
+  <div style="font-size:30px">🌿</div>
+ </div>
+</header>
+<main>
+<section id="home">
+ <div class="row"><h2>Hallo! 💗</h2><span class="small" id="today"></span></div>
+ <div class="card pink">
+  <div class="row"><h3>Dein Tagesziel</h3><span class="tag">Kalorien</span></div>
+  <div class="row"><strong style="font-size:30px" id="homeKcal">0</strong><span class="muted">/ <span id="goalLabel">1300</span> kcal</span></div>
+  <div class="bar"><i id="kcalBar" style="width:0%"></i></div>
+  <div class="small" id="remaining">Noch 1.300 kcal verfügbar</div>
+ </div>
+ <div class="grid">
+  <div class="metric mint"><span class="small">🥚 Eiweiß</span><strong id="homeProtein">0 g</strong><span class="small" id="proteinGoal">Ziel 90 g</span></div>
+  <div class="metric yellow"><span class="small">🍞 Kohlenhydrate</span><strong id="homeCarbs">0 g</strong><span class="small" id="carbsGoal">Ziel 150 g</span></div>
+  <div class="metric lilac"><span class="small">🥑 Fett</span><strong id="homeFat">0 g</strong><span class="small" id="fatGoal">Ziel 45 g</span></div>
+  <div class="metric blue"><span class="small">🌾 Ballaststoffe</span><strong id="homeFiber">0 g</strong><span class="small" id="fiberGoal">Ziel 25 g</span></div>
+ </div>
+ <div class="card">
+  <div class="row"><h3>🥗 Ernährung heute</h3><button class="secondary" onclick="show('diary')">Tagebuch →</button></div>
+  <div id="homeMeals" class="small">Noch keine Mahlzeiten eingetragen.</div>
+ </div>
+ <div class="card mint">
+  <div class="row"><h3>💧 Getränke heute</h3><strong id="homeWater">0 ml</strong></div>
+  <div class="bar"><i id="waterBar" style="width:0%;background:#7db9d3"></i></div>
+  <div class="small" id="waterText">Tagesziel: 2.000 ml</div>
+  <div id="homeDrinks" class="small" style="margin-top:10px"></div>
+  <button class="secondary" onclick="show('drinks')">Getränke eintragen →</button>
+ </div>
+ <div class="card lilac">
+  <div class="row"><h3>⚖️ Gewicht & Wohlbefinden</h3><span class="small">Fortschritt</span></div>
+  <div id="homeWeight" class="small">Noch kein Gewicht eingetragen.</div>
+  <button class="secondary" onclick="show('progress')">Fortschritt ansehen →</button>
+ </div>
+</section>
+
+<section id="diary" class="hidden">
+ <h2>📖 Ernährungstagebuch</h2>
+<div class="card blue">
+  <h3>📷 Lebensmittel schnell erfassen</h3>
+  <p class="small">Scanne den Barcode oder fotografiere dein Lebensmittel.</p>
+
+  <button class="primary" onclick="startScanner()">▦ Barcode scannen</button>
+  <div id="scanner" style="width:100%;margin-top:12px"></div>
+  <button class="secondary" onclick="stopScanner()">Scanner schließen</button>
+
+  <div style="margin-top:15px">
+    <label>Oder Lebensmittel fotografieren</label>
+    <input type="file" id="foodPhoto" accept="image/*" capture="environment">
+    <img id="foodPreview" style="display:none;width:100%;max-height:220px;object-fit:contain;border-radius:12px">
+    <p class="small">Das Foto dient zunächst als Vorlage für deine manuelle Eingabe.</p>
+  </div>
+
+  <div id="scanResult" class="small"></div>
+</div>
+ 
+ <div class="card">
+  <h3>Mahlzeit hinzufügen</h3>
+  <label>Was hast du gegessen?</label><input id="mealName" placeholder="z. B. Haferflocken mit Beeren">
+  <div class="grid">
+   <div><label>Mahlzeit</label><select id="mealType"><option>Frühstück</option><option>Mittagessen</option><option>Abendessen</option><option>Snack</option></select></div>
+   <div><label>Menge / Portion</label><input id="mealPortion" placeholder="z. B. 1 Portion"></div>
+  </div>
+  <div class="grid">
+   <div><label>Kalorien (kcal)</label><input id="mealKcal" type="number" min="0" placeholder="0"></div>
+   <div><label>Eiweiß (g)</label><input id="mealProtein" type="number" min="0" placeholder="0"></div>
+   <div><label>Kohlenhydrate (g)</label><input id="mealCarbs" type="number" min="0" placeholder="0"></div>
+   <div><label>Fett (g)</label><input id="mealFat" type="number" min="0" placeholder="0"></div>
+   <div><label>Ballaststoffe (g)</label><input id="mealFiber" type="number" min="0" placeholder="0"></div>
+   <div><label>Zucker (g)</label><input id="mealSugar" type="number" min="0" placeholder="0"></div>
+  </div>
+
+<div id="foodPreviewInfo" class="card yellow" style="display:none">
+  <h3>🔎 Produktvorschau</h3>
+  <p id="foodPreviewText" class="small"></p>
+
+  <label>Verzehrte Menge in Gramm</label>
+  <input id="foodAmount" type="number" min="1" value="100">
+
+  <p class="small">Die Nährwerte werden anhand der Menge berechnet.</p>
+  <button class="primary" onclick="confirmFoodPreview()">
+    ✓ Ins Ernährungstagebuch übernehmen
+  </button>
+  <button class="secondary" onclick="cancelFoodPreview()">
+    Abbrechen
+  </button>
+</div>
+
+  <label>Notiz (optional)</label><textarea id="mealNote" placeholder="Wie hat es dir geschmeckt?"></textarea>
+  <button class="primary" onclick="addMeal()">+ Mahlzeit speichern</button>
+ </div>
+ <div class="card"><h3>Deine Einträge</h3><div id="mealList"></div></div>
+</section>
+
+<section id="drinks" class="hidden">
+ <h2>💧 Getränke</h2>
+ <div class="card mint">
+  <div class="row"><h3>Dein Trinkziel</h3><strong id="drinkTotal">0 ml</strong></div>
+  <div class="bar"><i id="drinkBar" style="width:0%;background:#7db9d3"></i></div>
+  <p class="small" id="drinkGoalText">Ziel: 2.000 ml</p>
+ </div>
+ <div class="card">
+  <h3>Getränk hinzufügen</h3>
+  <label>Getränk</label><select id="drinkType"><option>Wasser</option><option>Mineralwasser</option><option>Kaffee</option><option>Tee</option><option>Saft</option><option>Milch</option><option>Softdrink</option><option>Sonstiges</option></select>
+  <label>Menge</label><div class="row"><input id="drinkAmount" type="number" value="250" min="1"><select id="drinkUnit" style="max-width:100px"><option value="ml">ml</option><option value="l">Liter</option></select></div>
+  <button class="primary" onclick="addDrink()">+ Getränk speichern</button>
+ </div>
+ <div class="card"><h3>Getränke heute</h3><div id="drinkList"></div></div>
+</section>
+
+<section id="recipes" class="hidden">
+ <h2>🍓 Meine Rezepte</h2>
+ <div class="card">
+  <h3>Rezept speichern</h3>
+  <label>Rezeptname</label><input id="recipeName" placeholder="z. B. Gemüse-Bowl">
+  <label>Zutaten und Mengen</label><textarea id="recipeIngredients" placeholder="z. B. 100 g Reis, 1 Paprika, 150 g Tofu"></textarea>
+  <label>Zubereitung</label><textarea id="recipeSteps" placeholder="Beschreibe die Zubereitung ..."></textarea>
+  <div class="grid">
+   <div><label>Portionen</label><input id="recipeServings" type="number" value="2" min="1"></div>
+   <div><label>Kalorien pro Portion</label><input id="recipeKcal" type="number" min="0" placeholder="0"></div>
+   <div><label>Eiweiß pro Portion (g)</label><input id="recipeProtein" type="number" min="0" placeholder="0"></div>
+   <div><label>Kohlenhydrate pro Portion (g)</label><input id="recipeCarbs" type="number" min="0" placeholder="0"></div>
+   <div><label>Fett pro Portion (g)</label><input id="recipeFat" type="number" min="0" placeholder="0"></div>
+  </div>
+  <button class="primary" onclick="addRecipe()">Rezept speichern</button>
+ </div>
+ <div id="recipeList"></div>
+</section>
+
+<section id="planner" class="hidden">
+ <h2>🗓️ Dein intelligenter Wochenplan</h2>
+
+ <div class="card yellow">
+  <h3>🎯 Deine Wochenziele</h3>
+  <label>Wochenbudget in Euro</label>
+  <input id="plannerBudget" type="number" min="0" step="1">
+  <p class="small">Dein tägliches Kalorienziel wird automatisch aus deinen Einstellungen übernommen.</p>
+  <p><strong>Tagesziel: <span id="plannerKcalGoal">1300</span> kcal</strong></p>
+  <button class="primary" onclick="generateWeeklyPlan()">✨ Meinen Wochenplan erstellen</button>
+ </div>
+
+ <div class="card blue">
+  <h3>🥕 Meine Vorräte</h3>
+  <p class="small">Welche Lebensmittel hast du bereits zu Hause? Sie werden beim Einkauf berücksichtigt.</p>
+  <label>Lebensmittel</label>
+  <input id="pantryName" placeholder="z. B. Haferflocken">
+  <label>Menge / Vorrat</label>
+  <input id="pantryQty" placeholder="z. B. 500 g">
+  <button class="secondary" onclick="addPantry()">Vorrat hinzufügen</button>
+  <div id="pantryList"></div>
+ </div>
+
+ <div class="card">
+  <h3>💗 Deine neuen Rezeptideen</h3>
+  <p class="small">Hier erscheinen deine individuell zusammengestellten Mahlzeiten und Snacks für sieben Tage.</p>
+  <div id="generatedPlanList">
+   <p class="small">Erstelle deinen ersten Wochenplan, um neue Rezeptideen zu entdecken.</p>
+  </div>
+ </div>
+
+ <div class="card">
+  <h3>🛒 Dein Wocheneinkauf</h3>
+  <div id="weeklyShoppingList">
+   <p class="small">Deine Einkaufsliste erscheint nach der Wochenplanung.</p>
+  </div>
+ </div>
+
+ <div class="card yellow">
+  <h3>📖 Bisherige manuelle Planung</h3>
+  <label>Wochentag</label>
+  <select id="planDay">
+   <option>Montag</option><option>Dienstag</option>
+   <option>Mittwoch</option><option>Donnerstag</option>
+   <option>Freitag</option><option>Samstag</option>
+   <option>Sonntag</option>
+  </select>
+  <label>Mahlzeit</label>
+  <select id="planType">
+   <option>Frühstück</option><option>Mittagessen</option>
+   <option>Abendessen</option><option>Snack</option>
+  </select>
+  <label>Gericht / Rezept</label>
+  <select id="planRecipe"></select>
+  <button class="primary" onclick="addPlan()">Zum Wochenplan hinzufügen</button>
+  <div id="planList"></div>
+ </div>
+</section>
+
+<section id="shopping" class="hidden">
+ <h2>🛒 Einkaufsliste</h2>
+ <div class="card pink">
+  <div class="row"><div><span class="small">Wochenbudget</span><h2 id="budgetLabel">80,00 €</h2></div><div><span class="small">Noch verfügbar</span><h2 id="budgetLeft">80,00 €</h2></div></div>
+ </div>
+ <div class="card">
+  <h3>Artikel hinzufügen</h3>
+  <label>Produkt</label><input id="shopName" placeholder="z. B. Hafermilch">
+  <div class="grid"><div><label>Menge</label><input id="shopQty" placeholder="z. B. 1 Packung"></div><div><label>Preis (€)</label><input id="shopPrice" type="number" min="0" step=".01" placeholder="0,00"></div></div>
+  <button class="primary" onclick="addShop()">+ Auf die Einkaufsliste</button>
+ </div>
+ <div class="card"><div class="row"><h3>Deine Einkaufsliste</h3><span class="small" id="shopSum"></span></div><div id="shopList"></div></div>
+</section>
+
+<section id="progress" class="hidden">
+ <h2>🌷 Fortschritt</h2>
+ <div class="card lilac">
+  <h3>Gewicht eintragen</h3>
+  <label>Aktuelles Gewicht (kg)</label><input id="weightInput" type="number" min="0" step=".1" placeholder="z. B. 68,5">
+  <button class="primary" onclick="addWeight()">Gewicht speichern</button>
+ </div>
+ <div class="card"><h3>Gewichtsverlauf</h3><div id="weightList"></div></div>
+ <div class="card">
+  <h3>Dein Wohlbefinden</h3>
+  <label>Wie fühlst du dich heute?</label><select id="mood"><option>😊 Sehr gut</option><option>🙂 Gut</option><option>😐 Okay</option><option>😔 Nicht so gut</option><option>😴 Müde</option></select>
+  <label>Notiz</label><textarea id="moodNote" placeholder="Wie war dein Tag?"></textarea>
+  <button class="primary" onclick="addMood()">Wohlbefinden speichern</button>
+  <div id="moodList"></div>
+ </div>
+</section>
+
+<section id="goals" class="hidden">
+ <h2>🎯 Meine Ziele</h2>
+ <div class="card">
+  <h3>Ernährungsziele</h3>
+  <label>Kalorien pro Tag (kcal)</label><input id="goalKcal" type="number" min="1">
+  <div class="grid">
+   <div><label>Eiweiß (g)</label><input id="goalProtein" type="number" min="0"></div>
+   <div><label>Kohlenhydrate (g)</label><input id="goalCarbs" type="number" min="0"></div>
+   <div><label>Fett (g)</label><input id="goalFat" type="number" min="0"></div>
+   <div><label>Ballaststoffe (g)</label><input id="goalFiber" type="number" min="0"></div>
+  </div>
+  <label>Trinkziel (ml)</label><input id="goalWater" type="number" min="1">
+  <label>Wöchentliches Einkaufsbudget (€)</label><input id="goalBudget" type="number" min="0" step=".01">
+  <button class="primary" onclick="saveGoals()">Ziele speichern</button>
+ </div>
+</section>
+
+<section id="data" class="hidden">
+ <h2>⚙️ Daten & Einstellungen</h2>
+ <div class="card">
+  <h3>Deine Daten sichern</h3>
+  <p class="small">Exportiere deine Einträge regelmäßig, damit du eine Sicherungskopie hast.</p>
+  <button class="primary" onclick="exportData()">Daten exportieren</button>
+  <label style="margin-top:18px">Sicherung wiederherstellen (JSON-Datei)</label>
+  <input type="file" id="importFile" accept=".json,application/json">
+  <button class="secondary" onclick="importData()">Daten importieren</button>
+ </div>
+ <div class="card">
+  <h3>Über MyBalance</h3>
+  <p class="small">Deine Einträge werden auf diesem Gerät im Browser gespeichert. Sie werden nicht automatisch mit anderen Geräten synchronisiert.</p>
+  <button class="danger" onclick="clearData()">Alle App-Daten löschen</button>
+ </div>
+</section>
+<footer>MyBalance · Schritt für Schritt zu deiner Balance 🌸</footer>
+</main>
+
+<nav>
+ <button class="active" data-page="home" onclick="show('home')"><span>🏡</span>Heute</button>
+ <button data-page="diary" onclick="show('diary')"><span>🥗</span>Tagebuch</button>
+ <button data-page="drinks" onclick="show('drinks')"><span>💧</span>Getränke</button>
+ <button data-page="recipes" onclick="show('recipes')"><span>🍓</span>Rezepte</button>
+ <button data-page="planner" onclick="show('planner')"><span>🗓️</span>Plan</button>
+ <button data-page="shopping" onclick="show('shopping')"><span>🛒</span>Einkauf</button>
+ <button data-page="goals" onclick="show('goals')"><span>🎯</span>Ziele</button>
+ <button data-page="data" onclick="show('data')"><span>⚙️</span>Daten</button>
+</nav>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+const num=id=>Math.max(0,Number($(id).value)||0);
+const fmt=n=>Number(n||0).toLocaleString('de-DE',{maximumFractionDigits:1});
+const defaults={
+ meals:[],drinks:[],recipes:[],plans:[],shopping:[],weights:[],wellbeing:[],
+ pantry:[],generatedPlan:[],
+ settings:{kcal:1300,protein:90,carbs:150,fat:45,fiber:25,water:2000,budget:80}
+};
+let state=structuredClone(defaults);
+let db;
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('mybalance-nutrition',1);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('app'))req.result.createObjectStore('app')};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+ });
+}
+
+const weeklyRecipes = [
+ {type:'Frühstück',name:'Beeren-Porridge',kcal:320,protein:13,carbs:49,fat:8,cost:0.95,ingredients:[['Haferflocken','50 g',0.15],['Milch','150 ml',0.20],['Beeren','80 g',0.60]],steps:'Haferflocken mit Milch erwärmen. Beeren dazugeben.'},
+ {type:'Frühstück',name:'Apfel-Zimt-Porridge',kcal:310,protein:11,carbs:51,fat:7,cost:0.65,ingredients:[['Haferflocken','50 g',0.15],['Milch','150 ml',0.20],['Apfel','1 Stück',0.30]],steps:'Haferflocken mit Milch kochen. Apfel schneiden und mit Zimt servieren.'},
+ {type:'Frühstück',name:'Joghurt mit Banane',kcal:300,protein:17,carbs:42,fat:7,cost:0.85,ingredients:[['Naturjoghurt','200 g',0.45],['Banane','1 Stück',0.25],['Haferflocken','25 g',0.15]],steps:'Joghurt in eine Schüssel geben. Banane und Haferflocken hinzufügen.'},
+
+ {type:'Mittagessen',name:'Reis-Gemüse-Pfanne',kcal:410,protein:14,carbs:67,fat:10,cost:1.55,ingredients:[['Reis','75 g',0.25],['Gemüsemix','200 g',0.85],['Rapsöl','1 TL',0.10],['Sojasauce','1 EL',0.15]],steps:'Reis kochen. Gemüse in Öl anbraten und mit Reis und Sojasauce vermischen.'},
+ {type:'Mittagessen',name:'Linsen-Tomaten-Curry',kcal:430,protein:22,carbs:60,fat:11,cost:1.65,ingredients:[['Rote Linsen','70 g',0.40],['Tomaten','150 g',0.45],['Kokosmilch','50 ml',0.35],['Reis','50 g',0.25]],steps:'Linsen mit Tomaten und Kokosmilch köcheln. Reis separat kochen.'},
+ {type:'Mittagessen',name:'Kartoffel-Quark-Bowl',kcal:390,protein:24,carbs:55,fat:8,cost:1.45,ingredients:[['Kartoffeln','250 g',0.45],['Magerquark','150 g',0.65],['Gurke','100 g',0.25]],steps:'Kartoffeln kochen. Quark würzen und mit Gurke dazu servieren.'},
+
+ {type:'Abendessen',name:'Ofengemüse mit Feta',kcal:390,protein:17,carbs:39,fat:18,cost:1.85,ingredients:[['Kartoffeln','150 g',0.30],['Gemüse','200 g',0.85],['Feta','50 g',0.55],['Olivenöl','1 TL',0.10]],steps:'Gemüse und Kartoffeln schneiden, würzen und im Ofen rösten. Feta darübergeben.'},
+ {type:'Abendessen',name:'Tomaten-Mozzarella-Pasta',kcal:420,protein:19,carbs:60,fat:12,cost:1.70,ingredients:[['Nudeln','75 g',0.20],['Tomaten','150 g',0.45],['Mozzarella','60 g',0.80],['Basilikum','etwas',0.15]],steps:'Nudeln kochen. Tomaten und Mozzarella schneiden und untermischen.'},
+ {type:'Abendessen',name:'Gemüse-Omelett',kcal:350,protein:24,carbs:18,fat:20,cost:1.40,ingredients:[['Eier','2 Stück',0.55],['Gemüse','150 g',0.65],['Milch','30 ml',0.10]],steps:'Eier mit Milch verquirlen. Gemüse anbraten, Eier dazugeben und stocken lassen.'},
+
+ {type:'Snack',name:'Apfel mit Nüssen',kcal:190,protein:4,carbs:24,fat:10,cost:0.65,ingredients:[['Apfel','1 Stück',0.30],['Nüsse','15 g',0.30]],steps:'Apfel waschen und mit Nüssen servieren.'},
+ {type:'Snack',name:'Beeren-Joghurt',kcal:150,protein:10,carbs:19,fat:4,cost:0.75,ingredients:[['Naturjoghurt','150 g',0.35],['Beeren','70 g',0.40]],steps:'Joghurt und Beeren vermischen.'},
+ {type:'Snack',name:'Banane mit Quark',kcal:180,protein:14,carbs:27,fat:2,cost:0.60,ingredients:[['Banane','1 Stück',0.25],['Magerquark','100 g',0.35]],steps:'Banane schneiden und mit Quark servieren.'}
+];
+
+const weekDays=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+
+function addPantry(){
+ const name=$('pantryName').value.trim();
+ const qty=$('pantryQty').value.trim();
+ if(!name)return alert('Bitte gib ein Lebensmittel ein.');
+ state.pantry.push({id:Date.now(),name,qty});
+ $('pantryName').value='';
+ $('pantryQty').value='';
+ save().then(()=>{render();renderWeeklyPlanner()});
+}
+
+function delPantry(id){
+ state.pantry=state.pantry.filter(x=>x.id!==id);
+ save().then(()=>{render();renderWeeklyPlanner()});
+}
+
+function renderWeeklyPlanner(){
+ if(!$('plannerBudget'))return;
+ $('plannerBudget').value=state.settings.budget||80;
+ $('plannerKcalGoal').textContent=fmt(state.settings.kcal||1300);
+
+ $('pantryList').innerHTML=state.pantry.map(p=>
+  `<div class="item row"><span>${esc(p.name)} · ${esc(p.qty||'')}</span><button class="danger" onclick="delPantry(${p.id})">×</button></div>`
+ ).join('')||'<p class="small">Noch keine Vorräte eingetragen.</p>';
+
+ $('generatedPlanList').innerHTML=state.generatedPlan.length?
+ state.generatedPlan.map(p=>`
+  <div class="item">
+   <strong>${esc(p.day)} · ${esc(p.type)}</strong>
+   <h3>${esc(p.name)}</h3>
+   <p class="small">${p.kcal} kcal · Eiweiß ${p.protein} g · ca. ${fmt(p.cost)} €</p>
+   <p class="small"><strong>Zutaten:</strong> ${esc(p.ingredients)}</p>
+   <p class="small"><strong>Zubereitung:</strong> ${esc(p.steps)}</p>
+   <button class="secondary" onclick="saveGeneratedRecipe(${p.id})">♡ Rezept speichern</button>
+  </div>`).join(''):
+ '<p class="small">Erstelle deinen ersten Wochenplan, um neue Rezeptideen zu entdecken.</p>';
+
+ const shopping={};
+ state.generatedPlan.forEach(p=>{
+  p.items.forEach(i=>{
+   if(!shopping[i.name])shopping[i.name]={qty:[],price:0};
+   shopping[i.name].qty.push(i.qty);
+   shopping[i.name].price+=i.price;
+  });
+ });
+
+ let total=0;
+ $('weeklyShoppingList').innerHTML=Object.entries(shopping).map(([name,item])=>{
+  const stocked=state.pantry.some(p=>p.name.toLowerCase().includes(name.toLowerCase())||name.toLowerCase().includes(p.name.toLowerCase()));
+  const price=stocked?0:item.price;
+  total+=price;
+  return `<div class="item"><strong>${esc(name)}</strong><div class="small">${item.qty.length} Portion(en) · ${esc(item.qty.join(', '))}</div><div class="small">${stocked?'✓ Bereits als Vorrat eingetragen':'Geschätzt: '+fmt(price)+' €'}</div></div>`;
+ }).join('')||'<p class="small">Noch keine Einkaufsliste vorhanden.</p>';
+
+ const budget=Number($('plannerBudget').value)||state.settings.budget||80;
+ $('weeklyShoppingList').innerHTML+=`<div class="item"><strong>Geschätzter Einkauf: ${fmt(total)} €</strong><p class="small">Verbleibendes Wochenbudget: ${fmt(budget-total)} €</p>${total>budget?'<p class="small">Achtung: Das Budget wird voraussichtlich überschritten.</p>':''}</div>`;
+}
+
+function generateWeeklyPlan(){
+ const budget=Math.max(0,Number($('plannerBudget').value)||0);
+ const kcal=Math.max(1,Number(state.settings.kcal)||1300);
+ if(!budget)return alert('Bitte gib ein Wochenbudget ein.');
+
+ state.settings.budget=budget;
+ const types=['Frühstück','Mittagessen','Abendessen','Snack'];
+ const targets={'Frühstück':kcal*.25,'Mittagessen':kcal*.30,'Abendessen':kcal*.30,'Snack':kcal*.15};
+ const newPlan=[];
+ let total=0;
+
+ weekDays.forEach(day=>{
+  types.forEach(type=>{
+   const choices=weeklyRecipes.filter(r=>r.type===type);
+   const sorted=choices.slice().sort((a,b)=>{
+    const scoreA=Math.abs(a.kcal-targets[type])*.003+a.cost;
+    const scoreB=Math.abs(b.kcal-targets[type])*.003+b.cost;
+    return scoreA-scoreB;
+   });
+   const recipe=sorted[Math.floor(Math.random()*Math.min(2,sorted.length))];
+   total+=recipe.cost;
+   newPlan.push({
+    id:Date.now()+newPlan.length,
+    day,type,name:recipe.name,kcal:recipe.kcal,
+    protein:recipe.protein,carbs:recipe.carbs,fat:recipe.fat,
+    cost:recipe.cost,steps:recipe.steps,
+    ingredients:recipe.ingredients.map(i=>i[0]+' '+i[1]).join(', '),
+    items:recipe.ingredients.map(i=>({name:i[0],qty:i[1],price:i[2]}))
+   });
+  });
+ });
+
+ state.generatedPlan=newPlan;
+ save().then(()=>{render();renderWeeklyPlanner()});
+ renderWeeklyPlanner();
+}
+
+function saveGeneratedRecipe(id){
+ const p=state.generatedPlan.find(x=>x.id===id);
+ if(!p)return;
+ if(state.recipes.some(r=>r.name===p.name))return alert('Dieses Rezept ist bereits gespeichert.');
+ state.recipes.push({
+  id:Date.now(),name:p.name,ingredients:p.ingredients,steps:p.steps,
+  servings:1,kcal:p.kcal,protein:p.protein,carbs:p.carbs,fat:p.fat
+ });
+ save().then(()=>{render();alert('Rezept wurde in deinen Rezepten gespeichert. 💗')});
+}
+
+async function load(){
+ try{
+  db=await openDB();
+  const old=await new Promise((resolve,reject)=>{
+   const tx=db.transaction('app','readonly'),r=tx.objectStore('app').get('state');
+   r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+  });
+if(old&&typeof old==='object')state={...structuredClone(defaults),...old,
+ settings:{...defaults.settings,...(old.settings||{})},
+ meals:Array.isArray(old.meals)?old.meals:[],
+ drinks:Array.isArray(old.drinks)?old.drinks:[],
+ wellbeing:Array.isArray(old.wellbeing)?old.wellbeing:[],
+ pantry:Array.isArray(old.pantry)?old.pantry:[],
+ generatedPlan:Array.isArray(old.generatedPlan)?old.generatedPlan:[]
+};
+ }catch(e){console.warn('Lokaler Speicher nicht verfügbar',e)}
+ render();fillGoals();
+}
+async function save(){
+ if(!db)return;
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction('app','readwrite');
+  tx.objectStore('app').put(state,'state');
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+ });
+}
+function show(page){
+ document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+ $(page).classList.remove('hidden');
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+ render();
+ window.scrollTo(0,0);
+}
+function entriesToday(arr){return arr.filter(x=>x.date===today())}
+function totals(){
+ return entriesToday(state.meals).reduce((a,m)=>{
+  ['kcal','protein','carbs','fat','fiber','sugar'].forEach(k=>a[k]+=Number(m[k])||0);return a;
+ },{kcal:0,protein:0,carbs:0,fat:0,fiber:0,sugar:0});
+}
+function addMeal(){
+ const name=$('mealName').value.trim();if(!name)return alert('Bitte gib zuerst ein Gericht ein.');
+ state.meals.push({id:Date.now(),date:today(),name,type:$('mealType').value,portion:$('mealPortion').value,
+ kcal:num('mealKcal'),protein:num('mealProtein'),carbs:num('mealCarbs'),fat:num('mealFat'),
+ fiber:num('mealFiber'),sugar:num('mealSugar'),note:$('mealNote').value});
+ ['mealName','mealPortion','mealKcal','mealProtein','mealCarbs','mealFat','mealFiber','mealSugar','mealNote'].forEach(id=>$(id).value='');
+ save().then(render);
+}
+function delMeal(id){if(confirm('Diesen Eintrag löschen?')){state.meals=state.meals.filter(x=>x.id!==id);save().then(render)}}
+function addDrink(){
+ const amount=num('drinkAmount')*($('drinkUnit').value==='l'?1000:1);if(!amount)return;
+ state.drinks.push({id:Date.now(),date:today(),type:$('drinkType').value,amount});
+ save().then(render);
+}
+function delDrink(id){state.drinks=state.drinks.filter(x=>x.id!==id);save().then(render)}
+function addRecipe(){
+ const name=$('recipeName').value.trim();if(!name)return alert('Bitte gib einen Rezeptnamen ein.');
+ state.recipes.push({id:Date.now(),name,ingredients:$('recipeIngredients').value,steps:$('recipeSteps').value,
+ servings:num('recipeServings')||1,kcal:num('recipeKcal'),protein:num('recipeProtein'),carbs:num('recipeCarbs'),fat:num('recipeFat')});
+ ['recipeName','recipeIngredients','recipeSteps','recipeKcal','recipeProtein','recipeCarbs','recipeFat'].forEach(id=>$(id).value='');
+ render();save();
+}
+function delRecipe(id){state.recipes=state.recipes.filter(x=>x.id!==id);save().then(render)}
+function addPlan(){
+ const id=Number($('planRecipe').value);if(!id)return alert('Bitte wähle ein Rezept aus.');
+ const recipe=state.recipes.find(x=>x.id===id);if(!recipe)return;
+ state.plans.push({id:Date.now(),day:$('planDay').value,type:$('planType').value,recipe:recipe.name});
+ save().then(render);
+}
+function delPlan(id){state.plans=state.plans.filter(x=>x.id!==id);save().then(render)}
+function addShop(){
+ const name=$('shopName').value.trim();if(!name)return alert('Bitte gib einen Artikel ein.');
+ state.shopping.push({id:Date.now(),name,qty:$('shopQty').value,price:num('shopPrice'),done:false});
+ ['shopName','shopQty','shopPrice'].forEach(id=>$(id).value='');save().then(render);
+}
+function delShop(id){state.shopping=state.shopping.filter(x=>x.id!==id);save().then(render)}
+function toggleShop(id){const x=state.shopping.find(x=>x.id===id);if(x)x.done=!x.done;save().then(render)}
+function addWeight(){
+ const weight=num('weightInput');if(!weight)return;
+ state.weights.push({id:Date.now(),date:today(),weight});$('weightInput').value='';save().then(render);
+}
+function addMood(){
+ state.wellbeing.push({id:Date.now(),date:today(),mood:$('mood').value,note:$('moodNote').value});
+ $('moodNote').value='';save().then(render);
+}
+function saveGoals(){
+ state.settings={kcal:num('goalKcal'),protein:num('goalProtein'),carbs:num('goalCarbs'),fat:num('goalFat'),fiber:num('goalFiber'),water:num('goalWater'),budget:num('goalBudget')};
+ save().then(render);alert('Deine Ziele wurden gespeichert. 🌸');
+}
+function fillGoals(){
+ const s=state.settings;
+ Object.entries({goalKcal:'kcal',goalProtein:'protein',goalCarbs:'carbs',goalFat:'fat',goalFiber:'fiber',goalWater:'water',goalBudget:'budget'}).forEach(([id,k])=>$(id).value=s[k]??defaults.settings[k]);
+}
+function render(){
+ const s=state.settings,t=totals(),dr=entriesToday(state.drinks),water=dr.reduce((a,x)=>a+x.amount,0);
+ $('today').textContent=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long'});
+ $('homeKcal').textContent=fmt(t.kcal);$('goalLabel').textContent=fmt(s.kcal);
+ $('kcalBar').style.width=Math.min(100,t.kcal/(s.kcal||1)*100)+'%';
+ $('remaining').textContent=t.kcal>s.kcal?'Tagesziel erreicht.':`Noch ${fmt(s.kcal-t.kcal)} kcal verfügbar`;
+ [['homeProtein','protein','proteinGoal'],['homeCarbs','carbs','carbsGoal'],['homeFat','fat','fatGoal'],['homeFiber','fiber','fiberGoal']].forEach(([id,k,g])=>{$(id).textContent=fmt(t[k])+' g';$(g).textContent='Ziel '+fmt(s[k])+' g'});
+ $('homeMeals').innerHTML=entriesToday(state.meals).length?entriesToday(state.meals).map(m=>`<div class="item">${esc(m.type)} · ${esc(m.name)} <span class="muted">(${fmt(m.kcal)} kcal)</span></div>`).join(''):'Noch keine Mahlzeiten eingetragen.';
+ $('homeWater').textContent=fmt(water)+' ml';$('waterBar').style.width=Math.min(100,water/(s.water||1)*100)+'%';$('waterText').textContent=`Tagesziel: ${fmt(s.water)} ml`;
+ $('homeDrinks').textContent=dr.map(x=>`${esc(x.type)} ${fmt(x.amount)} ml`).join(' · ')||'Noch keine Getränke eingetragen.';
+ $('drinkTotal').textContent=fmt(water)+' ml';$('drinkBar').style.width=Math.min(100,water/(s.water||1)*100)+'%';$('drinkGoalText').textContent='Ziel: '+fmt(s.water)+' ml';
+ $('mealList').innerHTML=state.meals.slice().reverse().map(m=>`<div class="item"><div class="row"><strong>${esc(m.name)}</strong><button class="danger" onclick="delMeal(${m.id})">Löschen</button></div><div class="small">${esc(m.date)} · ${esc(m.type)} · ${fmt(m.kcal)} kcal · Eiweiß ${fmt(m.protein)} g · KH ${fmt(m.carbs)} g · Fett ${fmt(m.fat)} g</div>${m.note?`<div class="small">${esc(m.note)}</div>`:''}</div>`).join('')||'<p class="small">Noch keine Einträge.</p>';
+ $('drinkList').innerHTML=dr.map(d=>`<div class="item row"><span>${esc(d.type)} · ${fmt(d.amount)} ml</span><button class="danger" onclick="delDrink(${d.id})">Löschen</button></div>`).join('')||'<p class="small">Noch keine Getränke.</p>';
+ $('recipeList').innerHTML=state.recipes.map(r=>`<div class="card"><div class="row"><strong>${esc(r.name)}</strong><button class="danger" onclick="delRecipe(${r.id})">Löschen</button></div><p class="small">${esc(r.ingredients)}</p><p class="small">${esc(r.steps)}</p><span class="tag">${fmt(r.kcal)} kcal pro Portion</span> <span class="tag">${fmt(r.protein)} g Eiweiß</span></div>`).join('')||'<div class="card small">Deine Rezepte erscheinen hier.</div>';
+ $('planRecipe').innerHTML='<option value="">Rezept auswählen</option>'+state.recipes.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
+ $('planList').innerHTML=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map(day=>{
+  const items=state.plans.filter(p=>p.day===day);
+  return `<div class="item"><strong>${day}</strong>${items.map(p=>`<div class="row small" style="padding:6px 0"><span>${esc(p.type)}: ${esc(p.recipe)}</span><button class="danger" onclick="delPlan(${p.id})">×</button></div>`).join('')||'<div class="small">Noch nichts geplant.</div>'}</div>`;
+ }).join('');
+ const total=state.shopping.reduce((a,x)=>a+x.price,0),left=s.budget-total;
+ $('budgetLabel').textContent=fmt(s.budget)+' €';$('budgetLeft').textContent=fmt(left)+' €';$('shopSum').textContent='Gesamt: '+fmt(total)+' €';
+ $('shopList').innerHTML=state.shopping.map(x=>`<div class="item row"><label style="display:flex;align-items:center;gap:8px;flex:1"><input type="checkbox" style="width:auto;margin:0" ${x.done?'checked':''} onchange="toggleShop(${x.id})"><span style="${x.done?'text-decoration:line-through':''}">${esc(x.name)} <span class="muted">${esc(x.qty||'')}</span></span></label><span>${fmt(x.price)} €</span><button class="danger" onclick="delShop(${x.id})">×</button></div>`).join('')||'<p class="small">Deine Einkaufsliste ist noch leer.</p>';
+ $('weightList').innerHTML=state.weights.slice().reverse().map(w=>`<div class="item row"><span>${esc(w.date)}</span><strong>${fmt(w.weight)} kg</strong></div>`).join('')||'<p class="small">Noch keine Gewichtseinträge.</p>';
+ const latest=state.weights[state.weights.length-1];$('homeWeight').textContent=latest?`Zuletzt: ${fmt(latest.weight)} kg am ${latest.date}`:'Noch kein Gewicht eingetragen.';
+ $('moodList').innerHTML=state.wellbeing.slice().reverse().map(w=>`<div class="item"><strong>${esc(w.date)} · ${esc(w.mood)}</strong><div class="small">${esc(w.note||'')}</div></div>`).join('');
+renderWeeklyPlanner();
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function exportData(){
+ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='MyBalance-Backup-'+today()+'.json';a.click();URL.revokeObjectURL(url);
+}
+function importData(){
+ const file=$('importFile').files[0];if(!file)return alert('Bitte wähle zuerst eine Backup-Datei aus.');
+ const reader=new FileReader();reader.onload=async()=>{
+  try{
+   const x=JSON.parse(reader.result);if(!x||typeof x!=='object')throw Error();
+   if(!confirm('Möchtest du die aktuellen Daten durch das Backup ersetzen?'))return;
+   state={...structuredClone(defaults),...x,settings:{...defaults.settings,...(x.settings||{})}};
+   await save();fillGoals();render();alert('Backup wurde importiert.');
+  }catch(e){alert('Die Datei konnte nicht gelesen werden. Bitte prüfe, ob es ein MyBalance-Backup ist.')}
+ };reader.readAsText(file);
+}
+async function clearData(){
+ if(!confirm('Wirklich alle MyBalance-Daten auf diesem Gerät löschen?'))return;
+ state=structuredClone(defaults);await save();fillGoals();render();
+}
+let html5QrCode = null;
+let scannerRunning = false;
+
+async function startScanner() {
+  const result = $('scanResult');
+
+  if (!window.Html5Qrcode) {
+    result.textContent = 'Scanner konnte nicht geladen werden.';
+    return;
+  }
+
+  try {
+    html5QrCode = new Html5Qrcode('scanner');
+
+    await html5QrCode.start(
+      { facingMode: 'environment' },
+      {
+        fps: 10,
+        aspectRatio: 1.777,
+        videoConstraints: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          advanced: [{ focusMode: 'continuous' }]
+        },
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+          const width = Math.min(viewfinderWidth * 0.9, 320);
+          const height = Math.min(width * 0.4, 140);
+          return { width: Math.floor(width), height: Math.floor(height) };
+        }
+      },
+      async code => {
+        await stopScanner();
+        await lookupFoodBarcode(code);
+      },
+      () => {}
+    );
+
+    scannerRunning = true;
+    result.textContent = 'Halte den Barcode ruhig in den Scanbereich.';
+
+  } catch (error) {
+    console.error(error);
+    result.textContent =
+      'Kamera konnte nicht gestartet werden. Bitte prüfe die Safari-Kamerafreigabe.';
+  }
+}
+
+async function stopScanner() {
+  if (html5QrCode && scannerRunning) {
+    try {
+      await html5QrCode.stop();
+      await html5QrCode.clear();
+    } catch (error) {}
+  }
+  scannerRunning = false;
+}
+
+let scannedFoodPreview = null;
+
+function showFoodPreview(productName) {
+  scannedFoodPreview = {
+    name: productName,
+    baseKcal: num('mealKcal'),
+    baseProtein: num('mealProtein'),
+    baseCarbs: num('mealCarbs'),
+    baseFat: num('mealFat'),
+    baseFiber: num('mealFiber'),
+    baseSugar: num('mealSugar')
+  };
+
+  $('foodPreviewInfo').style.display = 'block';
+  $('foodPreviewText').textContent =
+    productName + ' · Nährwerte bitte prüfen und Menge anpassen.';
+}
+
+function confirmFoodPreview() {
+  if (!scannedFoodPreview) return;
+
+  const amount = Number($('foodAmount').value);
+
+  if (!amount || amount <= 0) {
+    alert('Bitte gib eine gültige Menge in Gramm ein.');
+    return;
+  }
+
+  const factor = amount / 100;
+
+  $('mealKcal').value = Math.round(scannedFoodPreview.baseKcal * factor);
+  $('mealProtein').value = (scannedFoodPreview.baseProtein * factor).toFixed(1);
+  $('mealCarbs').value = (scannedFoodPreview.baseCarbs * factor).toFixed(1);
+  $('mealFat').value = (scannedFoodPreview.baseFat * factor).toFixed(1);
+  $('mealFiber').value = (scannedFoodPreview.baseFiber * factor).toFixed(1);
+  $('mealSugar').value = (scannedFoodPreview.baseSugar * factor).toFixed(1);
+  $('mealPortion').value = amount + ' g';
+
+  $('foodPreviewInfo').style.display = 'none';
+  scannedFoodPreview = null;
+
+  addMeal();
+  $('scanResult').textContent = 'Lebensmittel wurde ins Tagebuch übernommen. 💗';
+}
+
+function cancelFoodPreview() {
+  scannedFoodPreview = null;
+  $('foodPreviewInfo').style.display = 'none';
+  $('scanResult').textContent = 'Vorschau abgebrochen.';
+}
+
+async function lookupFoodBarcode(code) {
+  const result = $('scanResult');
+  result.textContent = 'Produkt wird gesucht …';
+
+  try {
+    const response = await fetch(
+      'https://world.openfoodfacts.org/api/v2/product/' +
+      encodeURIComponent(code) + '.json'
+    );
+
+    const data = await response.json();
+
+    if (data.status !== 1 || !data.product) {
+      result.textContent = 'Produkt nicht gefunden. Bitte manuell eintragen.';
+      return;
+    }
+
+    const p = data.product;
+    const n = p.nutriments || {};
+
+    const name = p.product_name_de || p.product_name || 'Unbekanntes Produkt';
+
+    $('mealName').value = name;
+    $('mealKcal').value = Math.round(n['energy-kcal_100g'] ?? 0);
+    $('mealProtein').value = n.proteins_100g ?? 0;
+    $('mealCarbs').value = n.carbohydrates_100g ?? 0;
+    $('mealFat').value = n.fat_100g ?? 0;
+    $('mealFiber').value = n.fiber_100g ?? 0;
+    $('mealSugar').value = n.sugars_100g ?? 0;
+    $('mealPortion').value = '100 g';
+
+    $('foodAmount').value = 100;
+    showFoodPreview(name);
+
+    result.textContent = 'Produkt gefunden! Bitte prüfe die Vorschau.';
+  } catch (error) {
+    result.textContent = 'Produktsuche nicht möglich. Bitte Internetverbindung prüfen.';
+  }
+}
+
+$('foodPhoto').addEventListener('change', () => {
+  const file = $('foodPhoto').files[0];
+  if (!file) return;
+
+  $('foodPreview').src = URL.createObjectURL(file);
+  $('foodPreview').style.display = 'block';
+});
+ load();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
