@@ -274,6 +274,36 @@ footer{text-align:center;color:#aaa;font-size:11px;padding:20px}
  </div>
 </section>
 
+<section id="profile" class="hidden">
+ <h2>👤 Mein Ernährungsprofil</h2>
+
+ <div class="card">
+  <h3>Ernährungsform</h3>
+  <label>Wie ernährst du dich?</label>
+  <select id="profileDiet">
+   <option value="omnivore">Allesesser</option>
+   <option value="vegetarian">Vegetarisch</option>
+   <option value="vegan">Vegan</option>
+   <option value="pescetarian">Pescetarisch</option>
+  </select>
+ </div>
+
+ <div class="card">
+  <h3>🚫 Lebensmittel, die ich nicht mag</h3>
+  <p class="small">Diese Lebensmittel sollen in deinen Rezeptvorschlägen nicht vorkommen.</p>
+  <input id="profileDislikes" placeholder="z. B. Pilze, Oliven, Paprika">
+ </div>
+
+ <div class="card">
+  <h3>⚠️ Allergien und Unverträglichkeiten</h3>
+  <p class="small">Trenne mehrere Angaben durch Kommas.</p>
+  <input id="profileAllergies" placeholder="z. B. Erdnüsse, Milch, Gluten">
+  <p class="small">Wichtig: Rezeptangaben allein garantieren keine Allergenfreiheit. Zutaten und mögliche Spuren müssen immer geprüft werden.</p>
+ </div>
+
+ <button class="primary" onclick="saveProfile()">Profil speichern</button>
+</section>
+ 
 <section id="goals" class="hidden">
  <h2>🎯 Meine Ziele</h2>
  <div class="card">
@@ -317,6 +347,7 @@ footer{text-align:center;color:#aaa;font-size:11px;padding:20px}
  <button data-page="recipes" onclick="show('recipes')"><span>🍓</span>Rezepte</button>
  <button data-page="planner" onclick="show('planner')"><span>🗓️</span>Plan</button>
  <button data-page="shopping" onclick="show('shopping')"><span>🛒</span>Einkauf</button>
+ <button data-page="profile" onclick="show('profile')"><span>👤</span>Profil</button>
  <button data-page="goals" onclick="show('goals')"><span>🎯</span>Ziele</button>
  <button data-page="data" onclick="show('data')"><span>⚙️</span>Daten</button>
 </nav>
@@ -330,6 +361,11 @@ const fmt=n=>Number(n||0).toLocaleString('de-DE',{maximumFractionDigits:1});
 const defaults={
  meals:[],drinks:[],recipes:[],plans:[],shopping:[],weights:[],wellbeing:[],
  pantry:[],generatedPlan:[],
+ profile:{
+  diet:"omnivore",
+  dislikes:[],
+  allergies:[]
+ },
  settings:{kcal:1300,protein:90,carbs:150,fat:45,fiber:25,water:2000,budget:80}
 };
 let state=structuredClone(defaults);
@@ -419,6 +455,55 @@ function renderWeeklyPlanner(){
  $('weeklyShoppingList').innerHTML+=`<div class="item"><strong>Geschätzter Einkauf: ${fmt(total)} €</strong><p class="small">Verbleibendes Wochenbudget: ${fmt(budget-total)} €</p>${total>budget?'<p class="small">Achtung: Das Budget wird voraussichtlich überschritten.</p>':''}</div>`;
 }
 
+function recipeMatchesProfile(recipe){
+ const profile=state.profile||defaults.profile;
+ const ingredients=(recipe.ingredients||[])
+  .map(i=>String(i[0]||''))
+  .join(' ')
+  .toLowerCase();
+
+ const searchable=[
+  recipe.name||'',
+  ingredients,
+  recipe.steps||''
+ ].join(' ').toLowerCase();
+
+ const diet=profile.diet||'omnivore';
+
+ const animalFoods=[
+  'milch','joghurt','jogurt','quark','feta',
+  'mozzarella','käse','kaese','butter',
+  'sahne','ei','eier','honig','molke'
+ ];
+
+ const meatFoods=[
+  'fleisch','rind','schwein','hähnchen',
+  'huhn','pute','speck','wurst','schinken'
+ ];
+
+ const fishFoods=[
+  'fisch','lachs','thunfisch','garnele',
+  'krabben','meeresfrüchte'
+ ];
+
+ if(diet==='vegan' &&
+    animalFoods.some(x=>ingredients.includes(x))) return false;
+
+ if((diet==='vegetarian'||diet==='vegan') &&
+    [...meatFoods,...fishFoods].some(x=>ingredients.includes(x))) return false;
+
+ if(diet==='pescetarian' &&
+    meatFoods.some(x=>ingredients.includes(x))) return false;
+
+ const dislikes=profile.dislikes||[];
+ if(dislikes.some(x=>x.trim()&&searchable.includes(x.toLowerCase().trim()))) return false;
+
+ const allergies=profile.allergies||[];
+ if(allergies.some(x=>x.trim()&&searchable.includes(x.toLowerCase().trim()))) return false;
+
+ return true;
+}
+ 
 function generateWeeklyPlan(){
  const budget=Math.max(0,Number($('plannerBudget').value)||0);
  const kcal=Math.max(1,Number(state.settings.kcal)||1300);
@@ -432,7 +517,10 @@ function generateWeeklyPlan(){
 
  weekDays.forEach(day=>{
   types.forEach(type=>{
-   const choices=weeklyRecipes.filter(r=>r.type===type);
+   const choices=weeklyRecipes.filter(r=>
+ r.type===type && recipeMatchesProfile(r)
+);
+   if(choices.length===0)return;
    const sorted=choices.slice().sort((a,b)=>{
     const scoreA=Math.abs(a.kcal-targets[type])*.003+a.cost;
     const scoreB=Math.abs(b.kcal-targets[type])*.003+b.cost;
@@ -474,14 +562,28 @@ async function load(){
    const tx=db.transaction('app','readonly'),r=tx.objectStore('app').get('state');
    r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
   });
-if(old&&typeof old==='object')state={...structuredClone(defaults),...old,
- settings:{...defaults.settings,...(old.settings||{})},
- meals:Array.isArray(old.meals)?old.meals:[],
- drinks:Array.isArray(old.drinks)?old.drinks:[],
- wellbeing:Array.isArray(old.wellbeing)?old.wellbeing:[],
- pantry:Array.isArray(old.pantry)?old.pantry:[],
- generatedPlan:Array.isArray(old.generatedPlan)?old.generatedPlan:[]
-};
+if(old&&typeof old==='object'){
+ state={
+  ...structuredClone(defaults),
+  ...old,
+  profile:{
+   ...defaults.profile,
+   ...(old.profile||{}),
+   dislikes:Array.isArray(old.profile?.dislikes)?old.profile.dislikes:[],
+   allergies:Array.isArray(old.profile?.allergies)?old.profile.allergies:[]
+  },
+  settings:{...defaults.settings,...(old.settings||{})},
+  meals:Array.isArray(old.meals)?old.meals:[],
+  drinks:Array.isArray(old.drinks)?old.drinks:[],
+  recipes:Array.isArray(old.recipes)?old.recipes:[],
+  plans:Array.isArray(old.plans)?old.plans:[],
+  shopping:Array.isArray(old.shopping)?old.shopping:[],
+  weights:Array.isArray(old.weights)?old.weights:[],
+  wellbeing:Array.isArray(old.wellbeing)?old.wellbeing:[],
+  pantry:Array.isArray(old.pantry)?old.pantry:[],
+  generatedPlan:Array.isArray(old.generatedPlan)?old.generatedPlan:[]
+ };
+}
  }catch(e){console.warn('Lokaler Speicher nicht verfügbar',e)}
  render();fillGoals();
 }
@@ -551,6 +653,34 @@ function addMood(){
  state.wellbeing.push({id:Date.now(),date:today(),mood:$('mood').value,note:$('moodNote').value});
  $('moodNote').value='';save().then(render);
 }
+function saveProfile(){
+ const diet=$('profileDiet').value;
+ const dislikes=$('profileDislikes').value
+  .split(',')
+  .map(x=>x.trim())
+  .filter(Boolean);
+ const allergies=$('profileAllergies').value
+  .split(',')
+  .map(x=>x.trim())
+  .filter(Boolean);
+
+ state.profile={
+  diet,
+  dislikes,
+  allergies
+ };
+
+ save().then(()=>{
+  alert('Dein Ernährungsprofil wurde gespeichert. 💗');
+ });
+}
+
+function fillProfile(){
+ const p=state.profile||defaults.profile;
+ $('profileDiet').value=p.diet||'omnivore';
+ $('profileDislikes').value=(p.dislikes||[]).join(', ');
+ $('profileAllergies').value=(p.allergies||[]).join(', ');
+}
 function saveGoals(){
  state.settings={kcal:num('goalKcal'),protein:num('goalProtein'),carbs:num('goalCarbs'),fat:num('goalFat'),fiber:num('goalFiber'),water:num('goalWater'),budget:num('goalBudget')};
  save().then(render);alert('Deine Ziele wurden gespeichert. 🌸');
@@ -558,6 +688,7 @@ function saveGoals(){
 function fillGoals(){
  const s=state.settings;
  Object.entries({goalKcal:'kcal',goalProtein:'protein',goalCarbs:'carbs',goalFat:'fat',goalFiber:'fiber',goalWater:'water',goalBudget:'budget'}).forEach(([id,k])=>$(id).value=s[k]??defaults.settings[k]);
+ fillProfile();
 }
 function render(){
  const s=state.settings,t=totals(),dr=entriesToday(state.drinks),water=dr.reduce((a,x)=>a+x.amount,0);
