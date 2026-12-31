@@ -1,0 +1,9 @@
+{
+  "name": "MyBalance Nutrition",
+  "short_name": "MyBalance",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fbfaf7",
+  "theme_color": "#f7f1e7",
+  "description": "Ernährung, Getränke und Wohlbefinden im Blick."
+}
